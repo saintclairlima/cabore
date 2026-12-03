@@ -29,6 +29,7 @@ import { criarModuloDetalhesAplicacao } from "./screens/application-details.js";
 import { criarModuloInfraestrutura } from "./screens/infrastructure.js";
 import { criarModuloAcoes } from "./screens/actions.js";
 import { criarModuloAutenticacao } from "./core/authentication.js";
+import { criarMonitorSaude } from "./core/health-monitor.js";
 import { criarManipuladorEnvioFormularios } from "./forms/submission-handlers.js";
 import { criarComponentesGraficos } from "./components/charts.js";
 import {
@@ -284,6 +285,9 @@ import { icons } from "./components/icons.js";
         await moduloAcoes.onAction(action, button);
     }
 
+    const monitorSaude = criarMonitorSaude();
+    monitorSaude.iniciar();
+    
     moduloAutenticacao.registrarEventos();
 
     $("#period-select").addEventListener("change", loadDashboard);
