@@ -103,6 +103,7 @@ async def obter_status_modelos(
 
     status_motor = motor_inferencia.obter_status()
     modelos_carregados = set(status_motor["modelos_carregados"])
+    modelos_testados = set(status_motor["modelos_com_inferencia_sucesso"])
 
     lista_modelos = [
         {
@@ -113,19 +114,35 @@ async def obter_status_modelos(
             "identificador_repositorio": modelo.identificador_repositorio,
             "ativo": modelo.ativo,
             "carregado": modelo.id in modelos_carregados,
+            "inferencia_testada_com_sucesso": modelo.id in modelos_testados,
         }
         for modelo in modelos
     ]
 
+    modelos_ativos = [
+        modelo for modelo in lista_modelos
+        if modelo["ativo"]
+    ]
+
+    modelos_inativos = [
+        modelo for modelo in lista_modelos
+        if not modelo["ativo"]
+    ]
+
+    modelos_ativos_carregados = sum(
+        modelo["carregado"] for modelo in modelos_ativos
+    )
+
+    modelos_ativos_nao_carregados = (
+        len(modelos_ativos) - modelos_ativos_carregados
+    )
+
     return {
         "motor": status_motor,
         "total_modelos": len(lista_modelos),
-        "modelos_carregados": sum(
-            modelo["carregado"] for modelo in lista_modelos
-        ),
-        "modelos_nao_carregados": sum(
-            not modelo["carregado"] for modelo in lista_modelos
-        ),
+        "modelos_carregados": modelos_ativos_carregados,
+        "modelos_nao_carregados": modelos_ativos_nao_carregados,
+        "modelos_inativos": len(modelos_inativos),
         "modelos": lista_modelos,
     }
 

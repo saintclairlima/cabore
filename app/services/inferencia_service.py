@@ -10,6 +10,7 @@ class MotorInferenciaService:
     def __init__(self):
         # Cache para armazenar os modelos carregados em memória
         self._cache_modelos: Dict[str, SentenceTransformer] = {}
+        self._modelos_com_inferencia_sucesso: set[str] = set()
         # Lock global/por modelo para evitar carregamento duplicado simultâneo (Race Condition)
         self._lock_carregamento = asyncio.Lock()
         # dispositivo em que será feita a inferência (cpu ou cuda), definido no .env/config.py
@@ -52,6 +53,7 @@ class MotorInferenciaService:
         Gera a representação vetorial para um único texto de forma assíncrona.
         """
         resultados = await self.gerar_vetores_lote([texto], modelo_id, repositorio)
+        self._modelos_com_inferencia_sucesso.add(modelo_id)
         return resultados[0] if resultados else []
 
     async def gerar_vetores_lote(
@@ -82,6 +84,7 @@ class MotorInferenciaService:
 
         # Executa a inferência pesada em uma thread separada para não travar o event loop do FastAPI
         vetores = await asyncio.to_thread(_encode)
+        self._modelos_com_inferencia_sucesso.add(modelo_id)
         return vetores
 
     def limpar_cache(self, modelo_id: Optional[str] = None):
@@ -89,19 +92,23 @@ class MotorInferenciaService:
         if modelo_id:
             if modelo_id in self._cache_modelos:
                 del self._cache_modelos[modelo_id]
+                self._modelos_com_inferencia_sucesso.discard(modelo_id)
                 logger.info(f"Modelo '{modelo_id}' removido do cache de memória.")
         else:
             self._cache_modelos.clear()
+            self._modelos_com_inferencia_sucesso.clear()
             logger.info("Cache de modelos limpo completamente.")
 
     def obter_status(self) -> dict:
         modelos_carregados = list(self._cache_modelos.keys())
 
         return {
-            "inicializado": True,
+            "servico_inicializado": True,
+            "pronto": len(modelos_carregados) > 0,
             "dispositivo": self._dispositivo,
             "quantidade_modelos_carregados": len(modelos_carregados),
             "modelos_carregados": modelos_carregados,
+            "modelos_com_inferencia_sucesso": sorted(self._modelos_com_inferencia_sucesso),
         }
 
 # Instância singleton global pronta para injeção ou importação direta

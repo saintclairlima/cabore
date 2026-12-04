@@ -6,7 +6,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import (
+    SQLAlchemyError,
+    OperationalError,
+    TimeoutError as SQLAlchemyTimeoutError,
+)
 
 from app.database import motor_banco
 from app.rotas.v1 import router as router_v1
@@ -37,6 +41,38 @@ async def tratar_erro_validacao_requisicao(
         for detalhe in erro.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": detalhes})
+
+
+async def tratar_indisponibilidade_banco(
+    _requisicao: Request,
+    erro: SQLAlchemyError,
+) -> JSONResponse:
+    logger.error(
+        "Falha operacional na comunicação com o banco de dados.",
+        exc_info=erro,
+    )
+
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": (
+                "Banco de dados temporariamente indisponível. "
+                "Tente novamente em instantes."
+            ),
+            "codigo": "BANCO_INDISPONIVEL",
+        },
+    )
+
+
+app.add_exception_handler(
+    OperationalError,
+    tratar_indisponibilidade_banco,
+)
+
+app.add_exception_handler(
+    SQLAlchemyTimeoutError,
+    tratar_indisponibilidade_banco,
+)
 
 
 @app.get("/status")

@@ -217,15 +217,28 @@ import { icons } from "./components/icons.js";
     }
 
     async function loadView(view) {
+        // Interrompe o monitoramento ao sair da infraestrutura.
+        if (
+            state.activeView === "infrastructure" &&
+            view !== "infrastructure"
+        ) {
+            moduloInfraestrutura.cancelarLoadInfrastructure();
+            monitorSaude.pararMonitoramentoInfraestrutura();
+        }
+
         state.activeView = view;
         atualizarNavegacao(view);
+
         if (view === "dashboard") await loadDashboard();
         if (view === "applications") await loadApplications();
         if (view === "application-details") await loadApplicationDetails();
         if (view === "collections") await loadCollections();
         if (view === "keys") await loadKeys();
-        if (view === "infrastructure") await loadInfrastructure();
         if (view === "models") await loadModels();
+
+        if (view === "infrastructure") {
+            monitorSaude.iniciarMonitoramentoInfraestrutura();
+        }
     }
 
     const moduloAutenticacao = criarModuloAutenticacao({
@@ -285,7 +298,45 @@ import { icons } from "./components/icons.js";
         await moduloAcoes.onAction(action, button);
     }
 
-    const monitorSaude = criarMonitorSaude();
+    const monitorSaude = criarMonitorSaude({
+        onStatusChange: ({ status, statusAnterior }) => {
+            if (status === "offline") {
+                console.warn("API indisponível.");
+
+                if (state.activeView === "infrastructure") {
+                    moduloInfraestrutura.marcarInfraestruturaIndisponivel();
+                }
+            }
+            
+            if (status === "online" && statusAnterior === "offline") {
+                console.info("API recuperada.");
+            }
+
+            if (status === "online" && state.activeView === "infrastructure") {
+                monitorSaude.iniciarMonitoramentoInfraestrutura();
+            }
+        },
+        onDatabaseStatusChange: ({ status, statusAnterior }) => {
+            console.info(
+                `Estado do banco: ${statusAnterior} → ${status}`
+            );
+
+            if (
+                status === "operational" ||
+                status === "offline"
+            ) {
+                if (state.activeView === "infrastructure") {
+                    loadInfrastructure();
+                }
+            }
+        },
+        onInfrastructureRefresh: async () => {
+            if (state.activeView === "infrastructure") {
+                await loadInfrastructure();
+            }
+        },
+    });
+
     monitorSaude.iniciar();
     
     moduloAutenticacao.registrarEventos();
