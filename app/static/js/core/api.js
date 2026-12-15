@@ -3,9 +3,10 @@ import { state } from "./state.js";
 export const apiRoot = "/v1";
 
 export class ApiError extends Error {
-    constructor(message, status) {
+    constructor(message, status, codigo = null) {
         super(message);
         this.status = status;
+        this.codigo = codigo;
     }
 }
 
@@ -32,7 +33,8 @@ export async function api(path, options = {}) {
             typeof detail === "string"
                 ? detail
                 : "Os dados enviados são inválidos.",
-            response.status
+            response.status,
+            payload?.codigo || null
         );
     }
 

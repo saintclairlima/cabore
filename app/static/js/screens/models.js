@@ -6,6 +6,7 @@ export function criarModuloModelos({
     formatNumber,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
 }) {
     async function loadModels() {
@@ -20,12 +21,13 @@ export function criarModuloModelos({
             renderModels();
 
         } catch (error) {
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar os modelos."
-                );
-            }
+            if (handleAuthError(error)) return;
+            if (handleDatabaseError(error)) return;
+
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar os modelos."
+            );
         }
     }
 

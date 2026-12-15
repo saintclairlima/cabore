@@ -7,6 +7,7 @@ export function criarModuloColecoes({
     formatDate,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
 }) {
     async function loadCollections() {
@@ -70,17 +71,24 @@ export function criarModuloColecoes({
             );
 
             renderCollections();
-
+            return true;
         } catch (error) {
+            if (handleAuthError(error)) return false;
+
+            if (handleDatabaseError(error)) {
+                host.innerHTML = "";
+                return false;
+            }
+
             host.innerHTML =
                 '<tr><td colspan="7" class="loading">Não foi possível carregar as coleções.</td></tr>';
 
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar as coleções."
-                );
-            }
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar as coleções."
+            );
+
+            return false;
         }
     }
 

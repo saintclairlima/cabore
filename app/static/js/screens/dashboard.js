@@ -6,6 +6,7 @@ export function criarModuloDashboard({
     escapeHtml,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
     formatNumber,
     formatDuration,
@@ -30,12 +31,13 @@ export function criarModuloDashboard({
             state.analytics = await api(`/admin/analytics?dias=${days}`);
             renderDashboard(state.analytics);
         } catch (error) {
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar a auditoria."
-                );
-            }
+            if (handleAuthError(error)) return;
+            if (handleDatabaseError(error)) return;
+
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar a auditoria."
+            );
         }
     }
 

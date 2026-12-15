@@ -6,6 +6,7 @@ export function criarModuloChaves({
     formatDate,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
 }) {
     async function loadKeys() {
@@ -36,19 +37,22 @@ export function criarModuloChaves({
             renderKeys();
 
         } catch (error) {
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar as chaves."
-                );
-            }
+            if (handleAuthError(error)) return;
+            if (handleDatabaseError(error)) return;
+
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar as chaves."
+            );
         }
     }
 
     function renderKeys() {
         const host = $("#keys-list");
 
-        if (!state.keys.length) {
+        const activeKeys = state.keys.filter((key) => !key.revogada);
+
+        if (!activeKeys.length) {
             host.innerHTML = `
                 <div class="empty-state">
                     <strong>Nenhuma chave de API</strong>
@@ -58,11 +62,11 @@ export function criarModuloChaves({
             return;
         }
 
-        state.keys.sort(
+        activeKeys.sort(
             (a, b) => new Date(b.criado_em) - new Date(a.criado_em)
         );
 
-        host.innerHTML = state.keys.map((key) => `
+        host.innerHTML = activeKeys.map((key) => `
             <article class="list-card">
                 <div class="card-title-row">
                     <div>
@@ -88,15 +92,13 @@ export function criarModuloChaves({
                 </div>
 
                 <div class="card-actions">
-                    ${key.revogada ? "" : `
-                        <button
-                            class="button small danger"
-                            data-action="revoke-key"
-                            data-id="${escapeHtml(key.id)}"
-                        >
-                            Revogar chave
-                        </button>
-                    `}
+                    <button
+                        class="button small danger"
+                        data-action="revoke-key"
+                        data-id="${escapeHtml(key.id)}"
+                    >
+                        Revogar chave
+                    </button>
                 </div>
             </article>
         `).join("");

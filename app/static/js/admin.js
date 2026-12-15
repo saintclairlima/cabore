@@ -5,7 +5,8 @@ import { atualizarNavegacao } from "./core/navigation.js";
 import { showToast, showError, clearError } from "./components/notifications.js";
 import {
     openDialog as renderDialog,
-    closeDialog as closeManagementDialog
+    closeDialog as closeManagementDialog,
+    confirmDialog
 } from "./components/dialogs.js";
 import { criarManipuladorFormulario } from "./forms/form-handler.js";
 import {
@@ -29,6 +30,7 @@ import { criarModuloDetalhesAplicacao } from "./screens/application-details.js";
 import { criarModuloInfraestrutura } from "./screens/infrastructure.js";
 import { criarModuloAcoes } from "./screens/actions.js";
 import { criarModuloAutenticacao } from "./core/authentication.js";
+import { criarMonitorSaude } from "./core/health-monitor.js";
 import { criarManipuladorEnvioFormularios } from "./forms/submission-handlers.js";
 import { criarComponentesGraficos } from "./components/charts.js";
 import {
@@ -61,6 +63,7 @@ import { icons } from "./components/icons.js";
         submitModel: moduloEnvioFormularios.submitModel,
         submitCollection: moduloEnvioFormularios.submitCollection,
         handleAuthError,
+        handleDatabaseError,
         showError,
         clearError,
         showToast,
@@ -74,6 +77,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -85,6 +89,7 @@ import { icons } from "./components/icons.js";
         formatNumber,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -97,6 +102,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -108,6 +114,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -118,6 +125,7 @@ import { icons } from "./components/icons.js";
         escapeHtml,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
         formatNumber,
         formatDuration,
@@ -134,6 +142,7 @@ import { icons } from "./components/icons.js";
         escapeHtml,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
         formatDate,
         formatNumber,
@@ -160,7 +169,9 @@ import { icons } from "./components/icons.js";
         showToast,
         showError,
         handleAuthError,
+        handleDatabaseError,
         closeDialog,
+        confirmDialog,
         loadDashboard,
         loadApplications,
         loadKeys,
@@ -186,13 +197,36 @@ import { icons } from "./components/icons.js";
         }
         return false;
     }
+
+    function handleDatabaseError(error) {
+        if (
+            error instanceof ApiError &&
+            error.codigo === "BANCO_INDISPONIVEL"
+        ) {
+            const banner = $("#database-outage-banner");
+            const jaEstavaVisivel = !banner.classList.contains("hidden");
+
+            banner.classList.remove("hidden");
+
+            if (!jaEstavaVisivel) {
+                showToast(
+                    "Banco de dados temporariamente indisponível. As operações estão suspensas. Tente novamente em instantes.",
+                    "error"
+                );
+            }
+
+            return true;
+        }
+
+        return false;
+    }
     
     async function loadDashboard() {
         await moduloDashboard.loadDashboard();
     }
 
     async function loadApplications() {
-        await moduloAplicacoes.loadApplications();
+        return await moduloAplicacoes.loadApplications();
     }
 
     async function loadApplicationDetails() {
@@ -200,7 +234,7 @@ import { icons } from "./components/icons.js";
     }
 
     async function loadCollections() {
-        await moduloColecoes.loadCollections();
+        return await moduloColecoes.loadCollections();
     }
 
     async function loadKeys() {
@@ -216,15 +250,28 @@ import { icons } from "./components/icons.js";
     }
 
     async function loadView(view) {
+        // Interrompe o monitoramento ao sair da infraestrutura.
+        if (
+            state.activeView === "infrastructure" &&
+            view !== "infrastructure"
+        ) {
+            moduloInfraestrutura.cancelarLoadInfrastructure();
+            monitorSaude.pararMonitoramentoInfraestrutura();
+        }
+
         state.activeView = view;
         atualizarNavegacao(view);
+
         if (view === "dashboard") await loadDashboard();
         if (view === "applications") await loadApplications();
         if (view === "application-details") await loadApplicationDetails();
         if (view === "collections") await loadCollections();
         if (view === "keys") await loadKeys();
-        if (view === "infrastructure") await loadInfrastructure();
         if (view === "models") await loadModels();
+
+        if (view === "infrastructure") {
+            monitorSaude.iniciarMonitoramentoInfraestrutura();
+        }
     }
 
     const moduloAutenticacao = criarModuloAutenticacao({
@@ -284,6 +331,76 @@ import { icons } from "./components/icons.js";
         await moduloAcoes.onAction(action, button);
     }
 
+    const monitorSaude = criarMonitorSaude({
+        onStatusChange: ({ status, statusAnterior }) => {
+            if (status === "offline") {
+                console.warn("API indisponível.");
+
+                if (state.activeView === "infrastructure") {
+                    moduloInfraestrutura.marcarInfraestruturaIndisponivel();
+                }
+            }
+            
+            if (status === "online" && statusAnterior === "offline") {
+                console.info("API recuperada.");
+            }
+
+            if (status === "online" && state.activeView === "infrastructure") {
+                monitorSaude.iniciarMonitoramentoInfraestrutura();
+            }
+        },
+        onDatabaseStatusChange: async ({ status, statusAnterior }) => {
+            console.info(
+                `Estado do banco: ${statusAnterior} → ${status}`
+            );
+
+            const banner = $("#database-outage-banner");
+
+            if (status === "offline") {
+                const jaEstavaVisivel = !banner.classList.contains("hidden");
+                banner.classList.remove("hidden");
+                if (!jaEstavaVisivel) {
+                    showToast(
+                        "Banco de dados temporariamente indisponível. As operações estão suspensas. Tente novamente em instantes.",
+                        "error"
+                    );
+                }
+            } else if (status === "operational") {
+                const bannerEstavaVisivel =
+                    !banner.classList.contains("hidden");
+
+                banner.classList.add("hidden");
+
+                if (bannerEstavaVisivel) {
+                    showToast(
+                        "Conexão com o banco de dados restabelecida.",
+                        "success"
+                    );
+
+                    if (state.activeView === "infrastructure") {
+                        await loadInfrastructure();
+                    } else {
+                        await loadView(state.activeView);
+                    }
+                }
+            }
+
+            if (
+                status === "offline" &&
+                state.activeView === "infrastructure"
+            ) {
+                await loadInfrastructure();
+            }
+        },
+        onInfrastructureRefresh: async () => {
+            if (state.activeView === "infrastructure") {
+                await loadInfrastructure();
+            }
+        },
+    });
+
+    monitorSaude.iniciar();
+    
     moduloAutenticacao.registrarEventos();
 
     $("#period-select").addEventListener("change", loadDashboard);

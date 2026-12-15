@@ -6,7 +6,69 @@ export function criarModuloInfraestrutura({
     escapeHtml,
     formatNumber,
 }) {
+
+    let controllerConsulta = null;
+
+    function marcarInfraestruturaIndisponivel() {
+        const definirIndisponivel = (id) => {
+            const elemento = $(`#${id}`);
+            if (!elemento) return;
+
+            elemento.textContent = "Indisponível";
+            elemento.classList.remove("operational");
+            elemento.classList.add("unavailable");
+        };
+
+        // Indicadores de estado
+        [
+            "infra-overall-status",
+            "infra-api-status",
+            "infra-database-status",
+            "infra-engine-status",
+            "infra-models-status",
+        ].forEach(definirIndisponivel);
+
+        // Quantidades e informações que não podem continuar desatualizadas
+        [
+            "infra-engine-device",
+            "infra-engine-models",
+            "infra-models-total",
+            "infra-models-loaded",
+            "infra-models-unloaded",
+            "infra-models-device",
+            "infra-loaded-count",
+            "infra-registered-count",
+            "infra-device",
+        ].forEach((id) => {
+            const elemento = $(`#${id}`);
+            if (elemento) elemento.textContent = "—";
+        });
+
+        // Tabela de modelos
+        const tabelaModelos = $("#infra-models-table");
+
+        if (tabelaModelos) {
+            tabelaModelos.innerHTML = `
+                <div class="application-detail-empty">
+                    Informações indisponíveis. Não foi possível consultar a API.
+                </div>
+            `;
+        }
+
+        // Última atualização
+        const ultimaAtualizacao = $("#infra-last-update");
+
+        if (ultimaAtualizacao) {
+            ultimaAtualizacao.textContent = "Falha na atualização";
+        }
+    }
+
     async function loadInfrastructure() {
+        controllerConsulta?.abort();
+
+        const controller = new AbortController();
+        controllerConsulta = controller;
+
         const container = $("#infrastructure-content");
         const errorBanner = $("#infrastructure-error");
 
@@ -18,9 +80,14 @@ export function criarModuloInfraestrutura({
                 headers: {
                     "X-Admin-Key": state.key,
                 },
+                signal: controller.signal,
             });
 
             const payload = await response.json().catch(() => null);
+
+            if (controllerConsulta !== controller || state.activeView !== "infrastructure") {
+                return;
+            }
 
             // O status 503 também contém informações úteis sobre a infraestrutura.
             if (!response.ok && response.status !== 503) {
@@ -72,12 +139,12 @@ export function criarModuloInfraestrutura({
             definirStatus("infra-database-status", payload.banco?.status);
 
             // Motor de inferência
-            const motorDisponivel = inferencia.inicializado === true;
+            const motorDisponivel = inferencia.pronto === true;
 
             definirStatus(
                 "infra-engine-status",
                 motorDisponivel ? "operacional" : "indisponivel",
-                motorDisponivel ? "Disponível" : "Indisponível"
+                motorDisponivel ? "Modelo carregado" : "Nenhum modelo carregado"
             );
 
             definirTexto("infra-engine-device", inferencia.dispositivo);
@@ -90,6 +157,7 @@ export function criarModuloInfraestrutura({
             const totalModelos = modelos?.total_modelos ?? 0;
             const modelosCarregados = modelos?.modelos_carregados ?? 0;
             const modelosNaoCarregados = modelos?.modelos_nao_carregados ?? 0;
+            const modelosInativos = modelos?.modelos_inativos ?? 0;
 
             definirStatus(
                 "infra-models-status",
@@ -101,6 +169,7 @@ export function criarModuloInfraestrutura({
             definirTexto("infra-models-loaded", modelosCarregados);
             definirTexto("infra-models-unloaded", modelosNaoCarregados);
             definirTexto("infra-models-device", inferencia.dispositivo);
+            definirTexto("infra-models-inactive", modelosInativos);
 
             // Tabela detalhada dos modelos cadastrados
             const tabelaModelos = $("#infra-models-table");
@@ -141,13 +210,21 @@ export function criarModuloInfraestrutura({
                                         ? "loaded"
                                         : "inactive";
 
-                                    const statusInferencia = modelo.carregado
-                                        ? "Carregado"
-                                        : "Não carregado";
+                                    const inferenciaOperacional =
+                                        modelo.carregado &&
+                                        modelo.inferencia_testada_com_sucesso;
 
-                                    const classeInferencia = modelo.carregado
-                                        ? "loaded"
-                                        : "not-loaded";
+                                    const statusInferencia = !modelo.carregado
+                                        ? "Não carregado"
+                                        : inferenciaOperacional
+                                            ? "Operacional"
+                                            : "Carregado, não testado";
+
+                                    const classeInferencia = !modelo.carregado
+                                        ? "not-loaded"
+                                        : inferenciaOperacional
+                                            ? "loaded"
+                                            : "pending";
 
                                     return `
                                         <tr>
@@ -225,15 +302,30 @@ export function criarModuloInfraestrutura({
                 errorBanner.classList.remove("hidden");
             }
         } catch (error) {
+            if (error.name === "AbortError") {
+                return;
+            }
+            marcarInfraestruturaIndisponivel();
             errorBanner.textContent =
-                error.message || "Não foi possível consultar a infraestrutura.";
+                "Não foi possível consultar a infraestrutura. Verifique se a API está disponível.";
             errorBanner.classList.remove("hidden");
 
             console.error("Erro ao consultar infraestrutura:", error);
+        } finally {
+            if (controllerConsulta === controller) {
+                controllerConsulta = null;
+            }
         }
+    }
+
+    function cancelarLoadInfrastructure() {
+        controllerConsulta?.abort();
+        controllerConsulta = null;
     }
 
     return {
         loadInfrastructure,
+        cancelarLoadInfrastructure,
+        marcarInfraestruturaIndisponivel,
     };
 }

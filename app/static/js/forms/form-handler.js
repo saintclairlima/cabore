@@ -4,6 +4,7 @@ export function criarManipuladorFormulario({
     submitModel,
     submitCollection,
     handleAuthError,
+    handleDatabaseError,
     showError,
     clearError,
     showToast,
@@ -49,9 +50,13 @@ export function criarManipuladorFormulario({
                 await submitCollection(form);
             }
         } catch (error) {
-            console.error("Erro na submissão do formulário:", error);
 
-            if (!handleAuthError(error)) {
+            const erroTratado =
+                handleAuthError(error) ||
+                handleDatabaseError(error);
+
+            if (!erroTratado) {
+                console.error("Erro na submissão do formulário:", error);
                 if (errorElement) {
                     showError(
                         errorElement,

@@ -7,6 +7,7 @@ export function criarModuloAplicacoes({
     formatDate,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
 }) {
     async function loadApplications() {
@@ -19,14 +20,22 @@ export function criarModuloAplicacoes({
             );
 
             renderApplications();
-
+            return true;
         } catch (error) {
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar as aplicações."
-                );
+            if (handleAuthError(error)) return false;
+
+            if (handleDatabaseError(error)) {
+                state.applications = [];
+                $("#applications-list").innerHTML = "";
+                return false;
             }
+
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar as aplicações."
+            );
+
+            return false;
         }
     }
 

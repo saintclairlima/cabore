@@ -428,9 +428,41 @@ O hash de deduplicação é calculado a partir do texto de referência após `st
 
 | Endpoint | Comportamento |
 |---|---|
-| `GET /status` | Confirma que o processo está ativo; não verifica dependências externas. |
-| `GET /ready` | Executa `SELECT 1` no banco; retorna `503` se o banco falhar ou a verificação exceder 2 segundos. |
-| `GET /v1/admin/health` | Consulta o estado da infraestrutura para o painel administrativo; exige `X-Admin-Key`. |
+| `GET /status` | Confirma que o processo está ativo; não verifica dependências externas. Retorna `status` (`operacional`) e `servico` (`cabore`). |
+| `GET /ready` | Executa `SELECT 1` no banco; retorna `status` e `dependencias.banco`. O banco é `operacional` quando a consulta responde em até 2 segundos; caso contrário, o endpoint retorna `503` com `status` (`indisponivel`) e `dependencias.banco` (`indisponivel`). |
+| `GET /v1/admin/health` | Consulta o estado da infraestrutura para o painel administrativo; exige `X-Admin-Key`. Retorna `200` quando o banco está operacional e `503` quando está indisponível ou a consulta excede 2 segundos. |
+
+A resposta de `/v1/admin/health` possui estes atributos:
+
+| Atributo | Descrição |
+|---|---|
+| `status` | Estado geral: `operacional` ou `degradado`. |
+| `api.status` | Estado do processo da API; atualmente sempre `operacional`. |
+| `banco.status` | Estado da conexão PostgreSQL: `operacional` ou `indisponivel`. |
+| `inferencia.servico_inicializado` | Indica que o serviço de inferência foi inicializado. |
+| `inferencia.pronto` | Indica que pelo menos um modelo está carregado em memória. |
+| `inferencia.dispositivo` | Dispositivo usado pelo `SentenceTransformer`, como `cpu` ou `cuda`. |
+| `inferencia.quantidade_modelos_carregados` | Quantidade de modelos presentes no cache do processo. |
+| `inferencia.modelos_carregados` | Identificadores dos modelos presentes no cache. |
+| `inferencia.modelos_com_inferencia_sucesso` | Identificadores dos modelos que concluíram pelo menos uma inferência com sucesso desde o último carregamento ou limpeza do cache. |
+| `modelos.motor` | Espelha os atributos de `inferencia` no contexto da consulta de modelos. |
+| `modelos.total_modelos` | Quantidade total de modelos cadastrados. |
+| `modelos.modelos_carregados` | Quantidade de modelos ativos carregados em memória. |
+| `modelos.modelos_nao_carregados` | Quantidade de modelos ativos ainda não carregados. |
+| `modelos.modelos_inativos` | Quantidade de modelos cadastrados com `ativo` igual a `false`. |
+| `modelos.modelos[]` | Lista dos modelos cadastrados e seus estados. |
+| `modelos.modelos[].id` | Identificador do modelo. |
+| `modelos.modelos[].nome` | Nome exibido do modelo. |
+| `modelos.modelos[].provedor` | Provedor informado no cadastro. |
+| `modelos.modelos[].dimensoes` | Dimensão do vetor produzido pelo modelo. |
+| `modelos.modelos[].identificador_repositorio` | Repositório ou caminho local usado pelo `SentenceTransformer`; pode ser `null`. |
+| `modelos.modelos[].ativo` | Indica se o modelo está habilitado para uso. |
+| `modelos.modelos[].carregado` | Indica se o modelo está carregado em memória. |
+| `modelos.modelos[].inferencia_testada_com_sucesso` | Indica se o modelo concluiu pelo menos uma inferência com sucesso desde o último carregamento ou limpeza do cache. |
+
+Quando o banco está indisponível, `modelos` é `null`. As falhas operacionais de conexão ou timeout do PostgreSQL são convertidas em respostas HTTP `503` com `detail` (`Banco de dados temporariamente indisponível. Tente novamente em instantes.`) e `codigo` (`BANCO_INDISPONIVEL`).
+
+No painel administrativo, o monitor consulta `/status` a cada 5 segundos, `/ready` a cada 15 segundos e `/v1/admin/health` a cada 5 segundos enquanto a tela de infraestrutura está ativa. As verificações são suspensas quando a página está oculta e o indicador de banco é marcado como desconhecido quando a API não está acessível.
 
 As rotas de inserção individual, inserção em lote e busca agendam auditoria em segundo plano. A telemetria não é parte da resposta síncrona; falhas SQL ao persistir esse registro são escritas no log. A auditoria não deve ser interpretada como trilha completa de todas as requisições da API.
 
@@ -475,6 +507,7 @@ As rotas de inserção individual, inserção em lote e busca agendam auditoria 
 │           │   ├── api.js
 │           │   ├── authentication.js
 │           │   ├── formatters.js
+│           │   ├── health-monitor.js
 │           │   ├── navigation.js
 │           │   ├── state.js
 │           │   └── utils.js
@@ -514,12 +547,12 @@ O arquivo `admin.js` é o ponto de entrada da interface administrativa. Ele impo
 
 | Diretório | Responsabilidade |
 |---|---|
-| `core/` | Estado compartilhado, comunicação com a API, autenticação, navegação, utilitários e formatação. |
+| `core/` | Estado compartilhado, comunicação com a API, autenticação, monitoramento de saúde, navegação, utilitários e formatação. |
 | `components/` | Componentes reutilizáveis da interface, como diálogos, notificações, gráficos, ícones e cartões de estatísticas. |
 | `forms/` | Construção dos formulários, processamento de submissões e tratamento dos dados enviados. |
-| `screens/` | Carregamento e renderização das telas e funcionalidades específicas do painel. |
+| `screens/` | Carregamento e renderização das telas, ações administrativas e monitoramento da infraestrutura. |
 
-O arquivo `admin.html` define a estrutura da interface, `admin.css` concentra sua estilização e os módulos JavaScript implementam seu comportamento.
+O arquivo `admin.html` define a estrutura da interface, `admin.css` concentra sua estilização e os módulos JavaScript implementam seu comportamento. `health-monitor.js` controla a disponibilidade da API e do banco; `infrastructure.js` renderiza o estado dos componentes; `dialogs.js` fornece diálogos de formulário e confirmação; `notifications.js` controla mensagens de sucesso e erro; e `actions.js` coordena as ações administrativas.
 
 ## Testes e qualidade
 

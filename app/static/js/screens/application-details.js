@@ -6,6 +6,7 @@ export function criarModuloDetalhesAplicacao({
     escapeHtml,
     clearError,
     handleAuthError,
+    handleDatabaseError,
     showError,
     formatDate,
     formatNumber,
@@ -124,12 +125,13 @@ export function criarModuloDetalhesAplicacao({
             renderApplicationRecent(usage.requisicoes_recentes);
 
         } catch (error) {
-            if (!handleAuthError(error)) {
-                showError(
-                    errorElement,
-                    error.message || "Não foi possível carregar os detalhes da aplicação."
-                );
-            }
+            if (handleAuthError(error)) return;
+            if (handleDatabaseError(error)) return;
+            
+            showError(
+                errorElement,
+                error.message || "Não foi possível carregar os detalhes da aplicação."
+            );
         }
     }
 

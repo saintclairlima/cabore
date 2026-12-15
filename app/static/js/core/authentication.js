@@ -40,10 +40,6 @@ export function criarModuloAutenticacao({
                 $("#app-shell").classList.remove("hidden");
 
                 await loadDashboard();
-
-                if (error.message) {
-                    showError($("#dashboard-error"), error.message);
-                }
             }
         }
     }

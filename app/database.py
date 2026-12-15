@@ -16,9 +16,16 @@ SessaoAssincronaLocal = async_sessionmaker(
     autoflush=False,
 )
 
+class BancoIndisponivelError(Exception):
+    """Indica que não foi possível estabelecer comunicação com o banco."""
+    pass
+
 class Base(DeclarativeBase):
     pass
 
 async def obter_sessao_banco() -> AsyncGenerator[AsyncSession, None]:
     async with SessaoAssincronaLocal() as sessao:
-        yield sessao
+        try:
+            yield sessao
+        except ConnectionRefusedError as erro:
+            raise BancoIndisponivelError("Não foi possível estabelecer conexão com o banco de dados.") from erro

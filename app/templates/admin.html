@@ -39,7 +39,7 @@
                 <span>Caboré<small>Administração</small></span>
             </div>
             <div class="top-actions">
-                <span class="connection">Conectado ao serviço</span>
+                <span class="connection" id="api-connection-status" data-status="checking" role="status" aria-live="polite">Verificando conexão...</span>
                 <button class="icon-button" id="logout-button" aria-label="Sair" title="Sair da sessão">
                     <svg viewBox="0 0 24 24" fill="none"><path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H10m4-3 4-4-4-4m4 4H9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
@@ -81,6 +81,28 @@
             </aside>
 
             <main class="content">
+                <div
+                    class="database-outage-banner hidden"
+                    id="database-outage-banner"
+                    role="alert"
+                    aria-live="assertive"
+                >
+                    <div class="database-outage-icon" aria-hidden="true">
+                        ⚠
+                    </div>
+
+                    <div class="database-outage-content">
+                        <strong>Banco de dados indisponível</strong>
+
+                        <p>
+                            Não foi possível estabelecer comunicação com o banco de dados.
+                            Algumas funcionalidades estão temporariamente indisponíveis.
+                            Tente novamente em instantes.
+                        </p>
+
+                        <small>Aguardando restabelecimento da conexão...</small>
+                    </div>
+                </div>
                 <section class="view" id="view-dashboard">
                     <div class="page-head">
                         <div><div class="eyebrow">Monitoramento</div><h1>Visão geral</h1><p class="subtitle">Acompanhe o uso e a saúde operacional da sua API.</p></div>
@@ -519,6 +541,10 @@
                                     <div class="infrastructure-metric">
                                         <div class="infrastructure-metric-label">Não carregados</div>
                                         <div class="infrastructure-metric-value" id="infra-models-unloaded">—</div>
+                                    </div>
+                                    <div class="infrastructure-metric">
+                                        <div class="infrastructure-metric-label">Inativos</div>
+                                        <div class="infrastructure-metric-value" id="infra-models-inactive">—</div>
                                     </div>
                                     <div class="infrastructure-metric">
                                         <div class="infrastructure-metric-label">Dispositivo</div>
