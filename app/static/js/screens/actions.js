@@ -7,7 +7,9 @@ export function criarModuloAcoes({
     showToast,
     showError,
     handleAuthError,
+    handleDatabaseError,
     closeDialog,
+    confirmDialog,
     loadDashboard,
     loadApplications,
     loadKeys,
@@ -28,7 +30,8 @@ export function criarModuloAcoes({
         if (action === "new-application") openApplicationForm();
 
         if (action === "new-key") {
-            if (!state.applications.length) await loadApplications();
+            const carregou = await loadApplications();
+            if (!carregou) return;
             openKeyForm();
         }
 
@@ -60,7 +63,15 @@ export function criarModuloAcoes({
                     ? `Reativar a aplicação "${application.nome}"?`
                     : `Suspender a aplicação "${application.nome}"? As chaves de API vinculadas deixarão de funcionar.`;
 
-                if (!window.confirm(mensagem)) return;
+                const confirmado = await confirmDialog({
+                    title: "Alterar situação da aplicação?",
+                    description: mensagem,
+                    confirmText: "Confirmar",
+                    cancelText: "Cancelar",
+                    danger: true,
+                });
+
+                if (!confirmado) return;
 
                 try {
                     await api(
@@ -87,12 +98,13 @@ export function criarModuloAcoes({
                         await loadKeys();
                     }
                 } catch (error) {
-                    if (!handleAuthError(error)) {
-                        showError(
-                            $("#applications-error"),
-                            error.message || `Não foi possível ${acao} a aplicação.`
-                        );
-                    }
+                    if (handleAuthError(error)) return;
+                    if (handleDatabaseError(error)) return;
+
+                    showError(
+                        $("#applications-error"),
+                        error.message || `Não foi possível ${acao} a aplicação.`
+                    );
                 }
             }
         }
@@ -104,12 +116,15 @@ export function criarModuloAcoes({
         if (action === "delete-application") {
             const application = state.applications.find((item) => item.id === id);
 
-            if (
-                application &&
-                window.confirm(
-                    `Excluir "${application.nome}" e todos os recursos vinculados? Esta ação não pode ser desfeita.`
-                )
-            ) {
+            if (application) {
+                const confirmado = await confirmDialog({
+                    title: "Excluir aplicação?",
+                    description: `Excluir "${application.nome}" e todos os recursos vinculados? Esta ação não pode ser desfeita.`,
+                    confirmText: "Excluir",
+                    cancelText: "Cancelar",
+                    danger: true,
+                });
+                if (!confirmado) return;
                 try {
                     await api(`/aplicacoes/${encodeURIComponent(id)}`, {
                         method: "DELETE",
@@ -118,15 +133,19 @@ export function criarModuloAcoes({
                     showToast("Aplicação e recursos vinculados excluídos.");
                     await loadApplications();
                 } catch (error) {
-                    if (!handleAuthError(error)) {
-                        showError($("#applications-error"), error.message);
-                    }
+                    if (handleAuthError(error)) return;
+                    if (handleDatabaseError(error)) return;
+
+                    showError($("#applications-error"), error.message);
                 }
             }
         }
 
         if (action === "new-collection") {
-            await loadCollections();
+            const carregou = await loadCollections();
+
+            if (!carregou) return;
+
             openCollectionForm();
         }
 
@@ -151,14 +170,19 @@ export function criarModuloAcoes({
 
         if (action === "delete-collection") {
             const collection = state.collections.find((item) => item.id === id);
+            if (collection) {
+                const confirmado = await confirmDialog({
+                    title: "Excluir coleção?",
+                    description:
+                        `Excluir a coleção "${collection.nome}" da aplicação "${collection.aplicacao_nome}"? ` +
+                        `${formatNumber(collection.quantidade_embeddings)} embedding(s) vinculados também serão removidos. Esta ação não pode ser desfeita.`,
+                    confirmText: "Excluir coleção",
+                    cancelText: "Cancelar",
+                    danger: true,
+                });
 
-            if (
-                collection &&
-                window.confirm(
-                    `Excluir a coleção "${collection.nome}" da aplicação "${collection.aplicacao_nome}"? ` +
-                    `${formatNumber(collection.quantidade_embeddings)} embedding(s) vinculados também serão removidos. Esta ação não pode ser desfeita.`
-                )
-            ) {
+                if (!confirmado) return;
+
                 try {
                     await api(`/admin/colecoes/${encodeURIComponent(id)}`, {
                         method: "DELETE",
@@ -167,9 +191,10 @@ export function criarModuloAcoes({
                     showToast("Coleção e embeddings vinculados removidos.");
                     await loadCollections();
                 } catch (error) {
-                    if (!handleAuthError(error)) {
-                        showError($("#collections-error"), error.message);
-                    }
+                    if (handleAuthError(error)) return;
+                    if (handleDatabaseError(error)) return;
+                    
+                    showError($("#collections-error"), error.message);
                 }
             }
         }
@@ -177,12 +202,17 @@ export function criarModuloAcoes({
         if (action === "revoke-key") {
             const key = state.keys.find((item) => item.id === id);
 
-            if (
-                key &&
-                window.confirm(
-                    `Revogar a chave "${key.nome}"? A credencial deixará de funcionar imediatamente.`
-                )
-            ) {
+            if (key) {
+                const confirmado = await confirmDialog({
+                    title: "Revogar chave de API?",
+                    description: "A chave será revogada imediatamente e não poderá mais ser utilizada. Esta ação não pode ser desfeita.",
+                    confirmText: "Revogar chave",
+                    cancelText: "Cancelar",
+                    danger: true,
+                });
+                
+                if (!confirmado) return;
+
                 try {
                     await api(
                         `/aplicacoes/chaves/${encodeURIComponent(id)}/revogar`,
@@ -192,9 +222,10 @@ export function criarModuloAcoes({
                     showToast("Chave revogada.");
                     await loadKeys();
                 } catch (error) {
-                    if (!handleAuthError(error)) {
-                        showError($("#keys-error"), error.message);
-                    }
+                    if (handleAuthError(error)) return;
+                    if (handleDatabaseError(error)) return;
+
+                    showError($("#keys-error"), error.message);
                 }
             }
         }
@@ -212,9 +243,10 @@ export function criarModuloAcoes({
                     showToast(model.ativo ? "Modelo desativado." : "Modelo ativado.");
                     await loadModels();
                 } catch (error) {
-                    if (!handleAuthError(error)) {
-                        showError($("#models-error"), error.message);
-                    }
+                    if (handleAuthError(error)) return;
+                    if (handleDatabaseError(error)) return;
+
+                    showError($("#models-error"), error.message);
                 }
             }
         }

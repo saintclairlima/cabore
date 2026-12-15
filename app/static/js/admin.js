@@ -5,7 +5,8 @@ import { atualizarNavegacao } from "./core/navigation.js";
 import { showToast, showError, clearError } from "./components/notifications.js";
 import {
     openDialog as renderDialog,
-    closeDialog as closeManagementDialog
+    closeDialog as closeManagementDialog,
+    confirmDialog
 } from "./components/dialogs.js";
 import { criarManipuladorFormulario } from "./forms/form-handler.js";
 import {
@@ -62,6 +63,7 @@ import { icons } from "./components/icons.js";
         submitModel: moduloEnvioFormularios.submitModel,
         submitCollection: moduloEnvioFormularios.submitCollection,
         handleAuthError,
+        handleDatabaseError,
         showError,
         clearError,
         showToast,
@@ -75,6 +77,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -86,6 +89,7 @@ import { icons } from "./components/icons.js";
         formatNumber,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -98,6 +102,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -109,6 +114,7 @@ import { icons } from "./components/icons.js";
         formatDate,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
     });
 
@@ -119,6 +125,7 @@ import { icons } from "./components/icons.js";
         escapeHtml,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
         formatNumber,
         formatDuration,
@@ -135,6 +142,7 @@ import { icons } from "./components/icons.js";
         escapeHtml,
         clearError,
         handleAuthError,
+        handleDatabaseError,
         showError,
         formatDate,
         formatNumber,
@@ -161,7 +169,9 @@ import { icons } from "./components/icons.js";
         showToast,
         showError,
         handleAuthError,
+        handleDatabaseError,
         closeDialog,
+        confirmDialog,
         loadDashboard,
         loadApplications,
         loadKeys,
@@ -187,13 +197,36 @@ import { icons } from "./components/icons.js";
         }
         return false;
     }
+
+    function handleDatabaseError(error) {
+        if (
+            error instanceof ApiError &&
+            error.codigo === "BANCO_INDISPONIVEL"
+        ) {
+            const banner = $("#database-outage-banner");
+            const jaEstavaVisivel = !banner.classList.contains("hidden");
+
+            banner.classList.remove("hidden");
+
+            if (!jaEstavaVisivel) {
+                showToast(
+                    "Banco de dados temporariamente indisponível. As operações estão suspensas. Tente novamente em instantes.",
+                    "error"
+                );
+            }
+
+            return true;
+        }
+
+        return false;
+    }
     
     async function loadDashboard() {
         await moduloDashboard.loadDashboard();
     }
 
     async function loadApplications() {
-        await moduloAplicacoes.loadApplications();
+        return await moduloAplicacoes.loadApplications();
     }
 
     async function loadApplicationDetails() {
@@ -201,7 +234,7 @@ import { icons } from "./components/icons.js";
     }
 
     async function loadCollections() {
-        await moduloColecoes.loadCollections();
+        return await moduloColecoes.loadCollections();
     }
 
     async function loadKeys() {
@@ -316,18 +349,47 @@ import { icons } from "./components/icons.js";
                 monitorSaude.iniciarMonitoramentoInfraestrutura();
             }
         },
-        onDatabaseStatusChange: ({ status, statusAnterior }) => {
+        onDatabaseStatusChange: async ({ status, statusAnterior }) => {
             console.info(
                 `Estado do banco: ${statusAnterior} → ${status}`
             );
 
-            if (
-                status === "operational" ||
-                status === "offline"
-            ) {
-                if (state.activeView === "infrastructure") {
-                    loadInfrastructure();
+            const banner = $("#database-outage-banner");
+
+            if (status === "offline") {
+                const jaEstavaVisivel = !banner.classList.contains("hidden");
+                banner.classList.remove("hidden");
+                if (!jaEstavaVisivel) {
+                    showToast(
+                        "Banco de dados temporariamente indisponível. As operações estão suspensas. Tente novamente em instantes.",
+                        "error"
+                    );
                 }
+            } else if (status === "operational") {
+                const bannerEstavaVisivel =
+                    !banner.classList.contains("hidden");
+
+                banner.classList.add("hidden");
+
+                if (bannerEstavaVisivel) {
+                    showToast(
+                        "Conexão com o banco de dados restabelecida.",
+                        "success"
+                    );
+
+                    if (state.activeView === "infrastructure") {
+                        await loadInfrastructure();
+                    } else {
+                        await loadView(state.activeView);
+                    }
+                }
+            }
+
+            if (
+                status === "offline" &&
+                state.activeView === "infrastructure"
+            ) {
+                await loadInfrastructure();
             }
         },
         onInfrastructureRefresh: async () => {

@@ -1,9 +1,16 @@
 import { state } from "../core/state.js";
 import { $ } from "../core/utils.js";
 
-export function showToast(message) {
+export function showToast(message, type = "info") {
     const toast = $("#toast");
     toast.textContent = message;
+    toast.classList.remove(
+        "toast--success",
+        "toast--error",
+        "toast--info"
+    );
+
+    toast.classList.add(`toast--${type}`);
     toast.classList.add("visible");
 
     clearTimeout(state.toastTimer);

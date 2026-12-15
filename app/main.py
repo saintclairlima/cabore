@@ -12,7 +12,7 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app.database import motor_banco
+from app.database import BancoIndisponivelError, motor_banco
 from app.rotas.v1 import router as router_v1
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ async def tratar_erro_validacao_requisicao(
 
 async def tratar_indisponibilidade_banco(
     _requisicao: Request,
-    erro: SQLAlchemyError,
+    erro: Exception,
 ) -> JSONResponse:
     logger.error(
         "Falha operacional na comunicação com o banco de dados.",
@@ -64,15 +64,9 @@ async def tratar_indisponibilidade_banco(
     )
 
 
-app.add_exception_handler(
-    OperationalError,
-    tratar_indisponibilidade_banco,
-)
-
-app.add_exception_handler(
-    SQLAlchemyTimeoutError,
-    tratar_indisponibilidade_banco,
-)
+app.add_exception_handler(OperationalError, tratar_indisponibilidade_banco)
+app.add_exception_handler(SQLAlchemyTimeoutError, tratar_indisponibilidade_banco)
+app.add_exception_handler(BancoIndisponivelError, tratar_indisponibilidade_banco)
 
 
 @app.get("/status")
