@@ -128,5 +128,6 @@ export function openModelForm(model, handleFormSubmission) {
         ? model.metrica_distancia
         : "cosine";
 
-    $("#model-id").focus();
+    // $("#model-id").focus();
+    $(editing ? "#model-name" : "#model-id").focus();
 }

@@ -58,13 +58,12 @@ async def inserir_embedding_route(
             colecao_id=dados.colecao_id,
         )
 
-        return RespostaInserirEmbeddingsSchema({
-            "id": str(registro.id),
-            "colecao_id": str(registro.colecao_id),
-            "conteudo_hash": registro.conteudo_hash,
-            "metadados": registro.metadados,
-            "criado_em": registro.criado_em,
-        })
+        return RespostaInserirEmbeddingsSchema(
+            id=registro.id,
+            colecao_id=registro.colecao_id,
+            conteudo_hash=registro.conteudo_hash,
+            metadados=registro.metadados,
+        )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -100,12 +99,12 @@ async def inserir_embeddings_lote_route(
         )
 
         return [
-            RespostaInserirEmbeddingsSchema({
-                "id": str(r.id),
-                "colecao_id": str(r.colecao_id),
-                "conteudo_hash": r.conteudo_hash,
-                "metadados": r.metadados
-            })
+            RespostaInserirEmbeddingsSchema(
+                id=r.id,
+                colecao_id=r.colecao_id,
+                conteudo_hash=r.conteudo_hash,
+                metadados=r.metadados,
+            )
             for r in registros
         ]
     except ValueError as e:
