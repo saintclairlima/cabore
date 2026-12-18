@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Guia de integração de aplicações clientes com a API Caboré: autenticação, coleções, embeddings e busca semântica.">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+  <title>Guia de integração | API Caboré</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7f5;
+      --surface: #ffffff;
+      --surface-2: #f0f4f1;
+      --ink: #18251f;
+      --muted: #627168;
+      --line: #dfe7e1;
+      --green: #176b4a;
+      --green-dark: #10543a;
+      --green-soft: #e6f2eb;
+      --blue: #245b83;
+      --amber: #8a5a16;
+      --amber-soft: #fff5df;
+      --red: #a33e3e;
+      --code: #14221c;
+      --shadow: 0 16px 44px rgba(26, 48, 35, .07);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--green-dark); }
+    code, pre, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code:not(pre code) { background: #edf2ee; border: 1px solid #e1e9e3; border-radius: 5px; padding: .12em .35em; font-size: .9em; overflow-wrap: anywhere; }
+    .topbar { background: #14251d; color: #eaf3ed; border-bottom: 1px solid #284536; }
+    .topbar-inner { max-width: 1180px; margin: auto; padding: 14px 26px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: #287653; color: white; font-size: 18px; }
+    .top-meta { color: #b9cabe; font-size: 12px; }
+    .layout { max-width: 1180px; margin: 34px auto 80px; padding: 0 26px; display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 34px; align-items: start; }
+    aside { position: sticky; top: 22px; }
+    .nav-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 18px 14px; box-shadow: var(--shadow); }
+    .nav-title { margin: 0 10px 10px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    nav a { display: block; padding: 7px 10px; color: #46574d; font-size: 12px; text-decoration: none; border-radius: 8px; }
+    nav a:hover { background: var(--green-soft); color: var(--green-dark); }
+    .admin-access {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--green);
+      border-radius: 11px;
+      background: var(--green);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 750;
+      text-align: center;
+      text-decoration: none;
+      box-shadow: 0 5px 14px rgba(23, 107, 74, .16);
+      transition: background .15s ease, transform .15s ease;
+    }
+    .admin-access:hover {
+      background: var(--green-dark);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .admin-access:focus-visible {
+      outline: 3px solid #9bc9ae;
+      outline-offset: 3px;
+    }
+    .admin-access svg { width: 16px; height: 16px; flex: 0 0 auto; }
+    main { min-width: 0; }
+    .hero { padding: 38px 40px; border-radius: 22px; color: white; background: radial-gradient(circle at 90% 10%, #337e5a 0, transparent 33%), linear-gradient(125deg, #173c2b, #1b6244); box-shadow: var(--shadow); }
+    .eyebrow { color: #bfe1cc; text-transform: uppercase; letter-spacing: .14em; font-size: 10px; font-weight: 800; }
+    h1 { margin: 9px 0 12px; max-width: 700px; font-size: clamp(30px, 5vw, 45px); line-height: 1.1; letter-spacing: -.045em; }
+    .hero p { max-width: 700px; margin: 0; color: #e0eee5; font-size: 15px; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 23px; }
+    .pill { padding: 5px 10px; border: 1px solid #ffffff40; border-radius: 999px; color: #e8f4ec; font-size: 11px; }
+    .callout { margin: 20px 0 0; padding: 15px 17px; background: var(--amber-soft); border: 1px solid #f0dfb9; border-radius: 12px; color: #654819; font-size: 13px; }
+    .callout strong { color: #55390f; }
+    .section { margin-top: 25px; padding: 29px 32px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .section h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.035em; line-height: 1.25; }
+    .section h3 { margin: 23px 0 8px; font-size: 15px; letter-spacing: -.015em; }
+    .section p { margin: 9px 0; color: #435249; }
+    .lead { color: var(--muted) !important; margin-top: 0 !important; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0 4px; }
+    .step { padding: 13px; border: 1px solid var(--line); background: #fbfcfb; border-radius: 11px; }
+    .step b { display: block; margin-bottom: 4px; color: var(--green); font-size: 11px; }
+    .step span { font-size: 12px; color: #435249; line-height: 1.4; display: block; }
+    .table-wrap { overflow-x: auto; margin: 15px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 520px; }
+    th, td { padding: 10px 11px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: #526258; background: #f7f9f7; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    td:first-child { white-space: nowrap; font-weight: 700; }
+    .method { display: inline-block; min-width: 54px; padding: 3px 6px; border-radius: 5px; background: var(--green-soft); color: var(--green-dark); text-align: center; font: 700 10px ui-monospace, monospace; }
+    .method.get { background: #eaf2f8; color: #245b83; }
+    .method.delete { background: #faeceb; color: var(--red); }
+    .codebox { position: relative; margin: 13px 0 17px; background: var(--code); border-radius: 12px; overflow: hidden; }
+    .codehead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 13px; color: #b7c9be; background: #1c3027; border-bottom: 1px solid #31483b; font-size: 10px; }
+    .copy { border: 1px solid #557061; border-radius: 6px; padding: 4px 8px; background: transparent; color: #e5f1e9; font: inherit; cursor: pointer; }
+    .copy:hover { background: #294637; }
+    pre { margin: 0; padding: 17px; color: #e5eee8; font-size: 11.5px; line-height: 1.65; overflow-x: auto; tab-size: 2; }
+    pre code { white-space: pre; }
+    .inline-note { padding: 12px 14px; border-left: 3px solid #6c9a7d; background: #f2f7f3; color: #42554a; border-radius: 0 8px 8px 0; font-size: 12px; margin: 14px 0; }
+    .danger-note { border-left-color: var(--red); background: #fbf1f0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin: 14px 0; }
+    .mini-card { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfb; }
+    .mini-card h3 { margin: 0 0 5px; }
+    .mini-card p { margin: 0; font-size: 12px; }
+    ul { padding-left: 21px; color: #435249; }
+    li { margin: 5px 0; }
+    .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 19px 0 7px; }
+    .endpoint code { font-size: 12px; font-weight: 700; }
+    .tag { border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 2px 8px; font-size: 10px; }
+    .footer { padding: 25px 4px; color: var(--muted); text-align: center; font-size: 11px; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; gap: 18px; margin-top: 18px; }
+      aside { position: static; }
+      .nav-card { padding: 12px; }
+      nav { display: flex; flex-wrap: wrap; gap: 3px; }
+      .nav-title { width: 100%; }
+      nav a { padding: 6px 8px; }
+      .steps { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .topbar-inner { padding: 12px 17px; }
+      .top-meta { display: none; }
+      .layout { padding: 0 14px; }
+      .hero { padding: 27px 23px; }
+      .section { padding: 22px 19px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span>Caboré API <span style="font-weight:400;color:#b9cabe">/ Guia de integração</span></span></div>
+      <div class="top-meta">Documentação para aplicações clientes · API v1</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="nav-card">
+        <p class="nav-title">Neste guia</p>
+        <nav>
+          <a href="#swagger">Swagger</a>
+          <a href="#visao-geral">Visão geral</a>
+          <a href="#credenciais">1. Credenciais</a>
+          <a href="#modelos">2. Modelos disponíveis</a>
+          <a href="#colecoes">3. Criar coleção</a>
+          <a href="#gerar">4. Gerar embeddings</a>
+          <a href="#inserir">5. Inserir embeddings</a>
+          <a href="#buscar">6. Buscar conteúdo</a>
+          <a href="#vetor">Busca com vetor próprio</a>
+          <a href="#gerenciar">Gerenciar dados</a>
+          <a href="#erros">Erros e limites</a>
+          <a href="#boas-praticas">Boas práticas</a>
+        </nav>
+      </div>
+      <a
+        class="admin-access"
+        href="/v1/admin/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span class="material-icons" aria-hidden="true">settings</span>
+        Acessar painel administrativo
+      </a>
+    </aside>
+
+    <main>
+      <section class="hero" id="visao-geral">
+        <div class="eyebrow">Documentação para desenvolvedores</div>
+        <h1>Integre sua aplicação à API Caboré.</h1>
+        <p>Use o Caboré para armazenar vetores, organizar conteúdos em coleções e recuperar informações por similaridade semântica. Este guia apresenta o fluxo de integração de uma aplicação cliente, do primeiro acesso à consulta.</p>
+      </section>
+      <section class="section" id="swagger">
+        <h2>Swagger</h2>
+        <p>Todas as rotas detalhadas e os <i>schemas</i> esperados podem ser acessados na página de documentação gerada pelo Swagger.</p>
+        <ul>
+          <li><a href="/v1/docs">Documentação Swagger</a></li>
+        </ul>
+        <div class="inline-note">As seções administrativas [<strong>Administrativo</strong>, <strong>Aplicações e Tenants (Admin)</strong> e <strong>Modelos de Embedding (Admin)</strong>] são restritas, acessíveis somente pela administração. As outras rotas dependem da chave obtida para autenticação junto à API.</div>
+      </section>
+      <section class="section">
+        <h2>Como funciona a integração</h2>
+        <p class="lead">O fluxo típico para começar a armazenar e consultar conteúdo é:</p>
+        <div class="steps">
+          <div class="step"><b>01 · Acesso</b><span>Receba uma chave de API vinculada à sua aplicação.</span></div>
+          <div class="step"><b>02 · Preparação</b><span>Escolha um modelo cadastrado e crie uma coleção.</span></div>
+          <div class="step"><b>03 · Indexação</b><span>Gere vetores e envie os conteúdos à coleção.</span></div>
+          <div class="step"><b>04 · Consulta</b><span>Envie uma <i>string</i> de busca e receba os conteúdos mais próximos.</span></div>
+        </div>
+      </section>
+
+      <section class="section" id="credenciais">
+        <h2>1. Obtenha as credenciais</h2>
+        <p>O administrador cadastra sua aplicação e emite uma chave de autenticação.</p>
+        <div class="callout"><strong>Importante:</strong> A chave completa é exibida somente no momento da criação e não é possível recuperá-la. Guarde-a em um gerenciador de segredos ou variável de ambiente.</div>
+        <p>Envie a chave no cabeçalho de todas as requisições tenant:</p>
+        <div class="codebox"><div class="codehead"><span>HTTP · cabeçalho de autenticação</span><button class="copy">Copiar</button></div><pre><code>X-API-Key: cb_sua_chave_de_aplicacao
+Content-Type: application/json</code></pre></div>
+        <p>Exemplo com cURL:</p>
+        <div class="codebox"><div class="codehead"><span>Bash</span><button class="copy">Copiar</button></div><pre><code>export CABORE_URL="http://<IP_OU_DOMINIO>:<PORTA>/v1"
+export CABORE_API_KEY="cb_sua_chave_de_aplicacao"
+
+curl "$CABORE_URL/colecoes/" \
+  -H "X-API-Key: $CABORE_API_KEY"</code></pre></div>
+        <p>A chave identifica o tenant. A API restringe operações de coleções e embeddings aos recursos pertencentes à aplicação autenticada, conforme as regras de cada endpoint.</p>
+      </section>
+
+      <section class="section" id="modelos">
+        <h2>2. Consulte os modelos de embedding</h2>
+        <p>Antes de criar uma coleção, consulte os modelos cadastrados. A consulta é pública e não exige chave de API.</p>
+        <div class="endpoint"><span class="method get">GET</span><code>/v1/modelos/</code><span class="tag">Público</span></div>
+        <div class="codebox"><div class="codehead"><span>Bash</span><button class="copy">Copiar</button></div><pre><code>curl "$CABORE_URL/modelos/?limite=50&deslocamento=0"</code></pre></div>
+        <p>Cada modelo informa, entre outros campos, seu <code>id</code>, dimensão, provedor, repositório e métrica de distância. Use o <code>id</code> retornado ao criar a coleção.</p>
+        <div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significado</th></tr></thead><tbody>
+          <tr><td><code>id</code></td><td>Identificador do modelo no Caboré.</td></tr>
+          <tr><td><code>dimensoes</code></td><td>Quantidade de valores que cada vetor precisa conter.</td></tr>
+          <tr><td><code>identificador_repositorio</code></td><td>Repositório ou caminho usado pelo serviço local de inferência, quando configurado.</td></tr>
+          <tr><td><code>metrica_distancia</code></td><td><code>cosine</code>, <code>l2</code> ou <code>ip</code>; influencia a ordenação e a interpretação da distância.</td></tr>
+          <tr><td><code>ativo</code></td><td>Indica se o modelo está ativo para criação de novas coleções.</td></tr>
+        </tbody></table></div>
+        <p>Dimensões cadastráveis nesta versão: <code>256</code>, <code>512</code>, <code>768</code>, <code>1024</code>, <code>1536</code> e <code>3072</code>.</p>
+      </section>
+
+      <section class="section" id="colecoes">
+        <h2>3. Crie uma coleção</h2>
+        <p>Uma coleção agrupa embeddings de uma aplicação e está associada a um único modelo existente e ativo na API. A coleção é vinculada automaticamente à aplicação identificada pela chave utilizada nas requisições.</p>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/colecoes/</code><span class="tag">X-API-Key</span></div>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo da requisição</span><button class="copy">Copiar</button></div><pre><code>{
+  "modelo_embedding_id": "bge-m3",
+  "nome": "documentos",
+  "tipo_armazenamento": "vector",
+  "configuracao_embedding": {},
+  "metadados": {
+    "origem": "base-interna"
+  },
+  "publica": false
+}</code></pre></div>
+        <div class="codebox"><div class="codehead"><span>cURL</span><button class="copy">Copiar</button></div><pre><code>curl -X POST "$CABORE_URL/colecoes/" \
+  -H "X-API-Key: $CABORE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "modelo_embedding_id": "bge-m3",
+    "nome": "documentos",
+    "tipo_armazenamento": "vector",
+    "configuracao_embedding": {},
+    "metadados": {"origem": "base-interna"},
+    "publica": false
+  }'</code></pre></div>
+        <p>A resposta inclui o <code>id</code> (UUID) da coleção criada, devendo ser armazenado, já que será usado nas operações de inserção de persistência de embeddings, consulta, remoção e gerenciamento.</p>
+        <h3>Listar suas coleções</h3>
+        <div class="endpoint"><span class="method get">GET</span><code>/v1/colecoes/?limite=50&amp;deslocamento=0</code><span class="tag">X-API-Key</span></div>
+        <p>A listagem retorna somente as coleções pertencentes à aplicação autenticada. A paginação aceita <code>limite</code> de 1 a 1.000 e <code>deslocamento</code> de 0 a 10.000.</p>
+        <h3>Inclusão de conteúdo</h3>
+        <p>Após criada a coleção, ela pode ser usada para armazenar representações vetoriais/embeddings, que poderão ser usadas como conteúdo de consulta. Essas representações podem tanto ser geradas usando a funcionalidade de gerar embeddings (ver <a href="#gerar">Seção 4</a> deste guia) quanto na própria aplicação cliente (desde que o modelo utilizado para gerar os vetores seja compatível com o modelo da coleção).</p>
+        <p>Ver a <a href="#inserir">Seção 5</a> para informações sobre como salvar os vetores na coleção gerada.</p>
+        <div class="inline-note"><strong>Compatibilidade é essencial:</strong> todos os vetores armazenados na coleção devem ter exatamente a dimensão do modelo associado e precisam ter sido produzidos pelo mesmo modelo (ou por uma implementação compatível). Ter a mesma dimensão não torna vetores de modelos diferentes comparáveis, visto que modelos diferentes possuem seus próprios espaços vetoriais e não necessariamente são compatíveis.</div>
+      </section>
+
+      <section class="section" id="gerar">
+        <h2>4. Gere embeddings</h2>
+        <p>O Caboré disponibiliza uma rota para gerar um vetor usando modelos salvos no serviço local.</p>
+        <div class="callout"><strong>Importante:</strong> O modelo é carregado sob demanda e mantido em cache no processo, então a primeira vez em que for utilizado pode demorar um pouco mais que o normal para gerar os embeddings.</div>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/embeddings/gerar</code><span class="tag">X-API-Key</span></div>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo da requisição</span><button class="copy">Copiar</button></div><pre><code>{
+  "texto": "Texto que será convertido em vetor.",
+  "modelo_id": "bge-m3",
+  "repositorio": "BAAI/bge-m3"
+}</code></pre></div>
+        <div class="codebox"><div class="codehead"><span>cURL</span><button class="copy">Copiar</button></div><pre><code>curl -X POST "$CABORE_URL/embeddings/gerar" \
+  -H "X-API-Key: $CABORE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "texto": "Texto que será convertido em vetor.",
+    "modelo_id": "bge-m3",
+    "repositorio": "BAAI/bge-m3"
+  }'</code></pre></div>
+        <div class="callout"><strong>Atenção:</strong> o parâmetro <code>texto</code> não deve ser mais longo que 10.000 caracteres.</div>
+        <div class="inline-note"><strong>Importante:</strong> o nome do campo aceito pela rota é <code>modelo_id</code>. O serviço recebe também <code>repositorio</code>; use o mesmo modelo/repositório de forma consistente ao indexar e consultar. O serviço de inferência utiliza o identificador do modelo como chave de cache.</div>
+        <p>A resposta contém os embeddings (<code>vetor</code>), o id do modelo utilizado pela API (<code>modelo_id</code>) e os dados do repositório em que o modelo pode ser encontrado (<code>repositorio</code>). O vetor retornado pode ser enviado à rota de inserção (ver <a href="#inserir">Seção 5</a>), desde que corresponda ao modelo e à dimensão da coleção.</p>
+        <p>Se preferir gerar embeddings na própria aplicação, você também pode enviar os vetores prontos diretamente ao endpoint de inserção, sem chamar esta rota.</p>
+      </section>
+
+      <section class="section" id="inserir">
+        <h2>5. Insira embeddings na coleção</h2>
+        <p>A inserção recebe o vetor pronto. O campo <code>texto_referencia</code> deve ser o texto exato utilizado para gerar o vetor de embeddings fornecido à API, visto que é usado para gerar o hash de deduplicação do conteúdo (conteúdo com hash igual ao de um conteúdo já existente na mesma coleção não gerará um novo registro, sendo aproveitados os embeddings já existentes); ele não é convertido em vetor por essa rota.</p>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/embeddings/</code><span class="tag">X-API-Key</span></div>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo da requisição</span><button class="copy">Copiar</button></div><pre><code>{
+  "colecao_id": "UUID_DA_COLECAO",
+  "texto_referencia": "Conteúdo original usado para gerar o vetor.",
+  "vetor": [0.12, -0.08, ...,  0.31],
+  "metadados": {
+    "campo": "Conteúdo de interesse da aplicação cliente a ser salvo como metadados",
+    "outro-campo": "A estrutura dos metadados é indiferente para o Caboré API."
+  }
+}</code></pre></div>
+        <div class="callout"><strong>Atenção:</strong> o parâmetro <code>texto_referência</code> não deve ser mais longo que 10.000 caracteres.</div>
+        <p>O sistema calcula o hash a partir de <code>texto_referencia</code> após remover espaços nas extremidades e converter o texto para minúsculas. A unicidade é aplicada por coleção: se o mesmo conteúdo já existir naquela coleção, a inserção não cria uma duplicata, sendo retornado o vetor já registrado anteriormente.</p>
+        <div class="callout"><strong>Embeddings de conteúdo não textual:</strong> Considerando que o hash é usado para deduplicação, nos casos em que os embeddings enviados forem de conteúdo não textual, recomenda-se que o valor passado para <code>texto_referencia</code> seja um valor que tenha pouca probabilidade de gerar um hash que possa causar colisão de hash. Pode ser o próprio hash do conteúdo utilizado para gerar os embeddings.</div>
+        <h3>Inserção em lote</h3>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/embeddings/lote?colecao_id=UUID_DA_COLECAO</code><span class="tag">X-API-Key</span></div>
+        <p>O corpo é uma lista JSON com entre 1 e 100 objetos de inserção. Cada objeto segue a estrutura de inserção individual, incluindo <code>colecao_id</code>; use o mesmo UUID indicado no parâmetro de consulta.</p>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo de lote (vetores abreviados para ilustração)</span><button class="copy">Copiar</button></div><pre><code>[
+  {
+    "colecao_id": "UUID_DA_COLECAO",
+    "texto_referencia": "Primeiro conteúdo",
+    "vetor": [/* vetor completo */],
+    "metadados": {"origem": "lote"}
+  },
+  {
+    "colecao_id": "UUID_DA_COLECAO",
+    "texto_referencia": "Segundo conteúdo",
+    "vetor": [/* vetor completo */],
+    "metadados": {"origem": "lote"}
+  }
+]</code></pre></div>
+      </section>
+
+      <section class="section" id="buscar">
+        <h2>6. Faça uma busca semântica</h2>
+        <p>Envie o texto da pergunta. O Caboré gera internamente o vetor de consulta para os modelos associados às coleções selecionadas e retorna os conteúdos mais próximos.</p>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/embeddings/buscar</code><span class="tag">X-API-Key</span></div>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo da requisição</span><button class="copy">Copiar</button></div><pre><code>{
+  "texto_consulta": "Como configurar o serviço?",
+  "ids_colecoes": ["UUID_DA_COLECAO"],
+  "top_k_colecao": 10,
+  "top_k_global": 20,
+  "estrategia_combinacao": "none",
+  "filtro_metadados": {
+    "categoria": "manual"
+  }
+}</code></pre></div>
+        <div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>Descrição</th></tr></thead><tbody>
+          <tr><td><code>texto_consulta</code></td><td>Texto da consulta (obrigatório; até 10.000 caracteres).</td></tr>
+          <tr><td><code>ids_colecoes</code></td><td>Lista opcional de até 50 identificadores de coleção.</td></tr>
+          <tr><td><code>ids_aplicacoes</code></td><td>Lista opcional de até 50 identificadores de aplicação. Não deve ser enviada junto com <code>ids_colecoes</code>.</td></tr>
+          <tr><td><code>top_k_colecao</code></td><td>Máximo de resultados por coleção; padrão 10, intervalo de 1 a 100.</td></tr>
+          <tr><td><code>top_k_global</code></td><td>Limite opcional aplicado ao conjunto final de resultados.</td></tr>
+          <tr><td><code>estrategia_combinacao</code></td><td><code>none</code> mantém a estratégia padrão de ordenação; <code>rrf</code> combina rankings por Reciprocal Rank Fusion.</td></tr>
+          <tr><td><code>filtro_metadados</code></td><td>Filtro opcional aplicado aos metadados JSONB dos embeddings.</td></tr>
+        </tbody></table></div>
+        <p>Se nenhum identificador de coleção ou aplicação for informado, a busca considera as coleções próprias e as coleções públicas conforme as regras de visibilidade implementadas pelo serviço. Ao informar <code>ids_colecoes</code>, a busca aceita coleções próprias ou públicas.</p>
+        <h3>Filtros de metadados</h3>
+        <p>É possível combinar condições diretas e operadores. Os operadores suportados são <code>$eq</code>, <code>$ne</code>, <code>$in</code>, <code>$nin</code>, <code>$gt</code>, <code>$gte</code>, <code>$lt</code> e <code>$lte</code>. Comparações relacionais aceitam valores numéricos finitos.</p>
+        <div class="codebox"><div class="codehead"><span>Exemplo de filtro</span><button class="copy">Copiar</button></div><pre><code>{
+  "categoria": {"$in": ["guia", "manual"]},
+  "prioridade": {"$gte": 2}
+}</code></pre></div>
+        <h3>Entenda a resposta</h3>
+        <p>A busca retorna uma lista de resultados. Entre os campos estão <code>id</code>, <code>colecao_id</code>, <code>conteudo_hash</code>, <code>distancia</code>, <code>metrica_distancia</code>, <code>score_relevancia</code>, <code>nome_modelo</code>, <code>modelo_dimensoes</code>, <code>metadados</code> e <code>criado_em</code>. Os vetores não são incluídos na resposta.</p>
+        <div class="inline-note"><strong>Interpretação:</strong> não compare diretamente valores de distância obtidos com métricas diferentes. Considere o campo <code>metrica_distancia</code>. Quando a estratégia RRF é usada, <code>score_relevancia</code> contém o score combinado; fora desse modo, é <code>null</code>.</div>
+      </section>
+
+      <section class="section" id="vetor">
+        <h2>Busca usando um vetor próprio</h2>
+        <p>Se sua aplicação já gera o vetor de consulta, use a rota de busca por vetor. Ela consulta uma coleção por requisição e não executa geração de embedding.</p>
+        <div class="endpoint"><span class="method">POST</span><code>/v1/embeddings/buscar-vetor</code><span class="tag">X-API-Key</span></div>
+        <div class="codebox"><div class="codehead"><span>JSON · corpo da requisição</span><button class="copy">Copiar</button></div><pre><code>{
+  "colecao_id": "UUID_DA_COLECAO",
+  "vetor": [/* vetor completo */],
+  "top_k": 10,
+  "filtro_metadados": {
+    "categoria": {"$in": ["guia", "manual"]}
+  }
+}</code></pre></div>
+        <p>O vetor deve conter exatamente a dimensão do modelo associado à coleção e ter sido produzido no mesmo espaço vetorial.</p>
+      </section>
+
+      <section class="section" id="gerenciar">
+        <h2>Gerencie coleções e embeddings</h2>
+        <div class="table-wrap"><table><thead><tr><th>Operação</th><th>Método e caminho</th><th>Observação</th></tr></thead><tbody>
+          <tr><td>Atualizar coleção</td><td><span class="method">PATCH</span> <code>/v1/colecoes/{colecao_id}</code></td><td>Atualiza nome, configuração de embedding, metadados ou visibilidade (<code>publica</code>).</td></tr>
+          <tr><td>Excluir coleção</td><td><span class="method delete">DELETE</span> <code>/v1/colecoes/{colecao_id}</code></td><td>Remove a coleção e os embeddings associados.</td></tr>
+          <tr><td>Excluir embedding</td><td><span class="method delete">DELETE</span> <code>/v1/embeddings/{embedding_id}</code></td><td>Envie <code>colecao_id</code> no corpo JSON.</td></tr>
+        </tbody></table></div>
+        <p>Exemplo de atualização de metadados da coleção:</p>
+        <div class="codebox"><div class="codehead"><span>cURL</span><button class="copy">Copiar</button></div><pre><code>curl -X PATCH "$CABORE_URL/colecoes/UUID_DA_COLECAO" \
+  -H "X-API-Key: $CABORE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "metadados": {"setor": "documentacao"},
+    "publica": false
+  }'</code></pre></div>
+        <p>Exemplo de remoção de embedding:</p>
+        <div class="codebox"><div class="codehead"><span>cURL</span><button class="copy">Copiar</button></div><pre><code>curl -X DELETE "$CABORE_URL/embeddings/UUID_DO_EMBEDDING" \
+  -H "X-API-Key: $CABORE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"colecao_id": "UUID_DA_COLECAO"}'</code></pre></div>
+        <div class="inline-note danger-note"><strong>Atenção:</strong> excluir uma coleção remove também todos os embeddings vinculados. Trate essa operação como destrutiva e implemente confirmação na aplicação cliente.</div>
+      </section>
+
+      <section class="section" id="erros">
+        <h2>Erros, validações e limites</h2>
+        <div class="table-wrap"><table><thead><tr><th>HTTP</th><th>Significado típico</th><th>O que verificar</th></tr></thead><tbody>
+          <tr><td><code>200</code></td><td>Operação concluída.</td><td>Leia o corpo da resposta.</td></tr>
+          <tr><td><code>201</code></td><td>Recurso criado.</td><td>Armazene o identificador retornado.</td></tr>
+          <tr><td><code>401</code></td><td>Chave de aplicação inválida, expirada ou revogada.</td><td>Verifique a credencial e solicite uma nova ao administrador.</td></tr>
+          <tr><td><code>403</code></td><td>Acesso administrativo negado.</td><td>Uma rota administrativa exige credencial própria.</td></tr>
+          <tr><td><code>404</code></td><td>Recurso não encontrado ou fora do escopo do tenant.</td><td>Confira UUIDs e se o recurso pertence à aplicação autenticada.</td></tr>
+          <tr><td><code>400</code></td><td>Dados semanticamente inválidos.</td><td>Confira modelo, coleção, dimensão e compatibilidade dos vetores.</td></tr>
+          <tr><td><code>422</code></td><td>Falha de validação da requisição.</td><td>Confira nomes dos campos, tipos e limites do schema.</td></tr>
+          <tr><td><code>503</code></td><td>Banco de dados indisponível.</td><td>Trate como falha temporária; aplique retry com espera progressiva quando apropriado.</td></tr>
+        </tbody></table></div>
+        <h3>Limites relevantes</h3>
+        <ul>
+          <li>Texto de referência e consulta: até 10.000 caracteres.</li>
+          <li>Inserção em lote: até 100 itens por requisição.</li>
+          <li>Busca: até 50 identificadores em cada lista; não envie simultaneamente <code>ids_colecoes</code> e <code>ids_aplicacoes</code>.</li>
+          <li>Resultados: <code>top_k_colecao</code> entre 1 e 100; <code>top_k_global</code>, quando informado, deve ser maior que zero.</li>
+          <li>Vetores: valores numéricos finitos e dimensão compatível com o modelo da coleção; o máximo definido pelo schema é 3.072.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="boas-praticas">
+        <h2>Boas práticas de integração</h2>
+        <div class="grid-2">
+          <div class="mini-card"><h3>Proteja a chave</h3><p>Armazene <code>X-API-Key</code> no backend ou em um secret manager. Não a exponha em JavaScript público, repositórios ou logs.</p></div>
+          <div class="mini-card"><h3>Fixe o modelo por coleção</h3><p>Não misture vetores de modelos diferentes, mesmo que tenham a mesma dimensão.</p></div>
+          <div class="mini-card"><h3>Guarde os UUIDs</h3><p>Persista o <code>id</code> da coleção retornado na criação; evite depender apenas do nome.</p></div>
+          <div class="mini-card"><h3>Trate falhas temporárias</h3><p>Implemente timeout, tratamento de erros e retry com backoff para indisponibilidades transitórias.</p></div>
+          <div class="mini-card"><h3>Use metadados consistentes</h3><p>Padronize nomes e tipos dos campos para tornar os filtros previsíveis.</p></div>
+          <div class="mini-card"><h3>Evite exclusões acidentais</h3><p>Confirme operações destrutivas e mantenha cópias dos dados de origem fora do índice vetorial.</p></div>
+        </div>
+      </section>
+
+      <div class="footer">Guia de integração da API Caboré · API v1 · Consulte o OpenAPI da instalação para conferir a especificação publicada.</div>
+    </main>
+  </div>
+  <script>
+    document.querySelectorAll('.copy').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const code = button.closest('.codebox').querySelector('pre code').innerText;
+        const original = button.innerText;
+        try {
+          await navigator.clipboard.writeText(code);
+          button.innerText = 'Copiado';
+        } catch {
+          button.innerText = 'Não foi possível copiar';
+        }
+        setTimeout(() => { button.innerText = original; }, 1600);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -284,7 +284,7 @@ curl -X POST http\://127.0.0.1:8000/v1/colecoes/ \\
   -H "X-API-Key: cb_sua_chave_de_aplicacao" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "modelo_embedding_id": "sentence-transformers/all-MiniLM-L6-v2",
+    "modelo_embedding_id": "meu-modelo",
     "nome": "documentos",
     "tipo_armazenamento": "vector",
     "configuracao_embedding": {},
@@ -306,7 +306,7 @@ Use um modelo já cadastrado, com dimensão compatível com o modelo realmente u
 | `POST` | `/v1/embeddings/buscar-vetor` | Busca por similaridade usando um vetor fornecido pelo cliente em uma coleção. |
 | `DELETE` | `/v1/embeddings/{embedding_id}` | Remove um embedding; o corpo JSON deve informar `colecao_id`. |
 
-O endpoint de geração exige uma chave de aplicação (`X-API-Key`). Envie `texto` (de 1 a 8192 caracteres), `id_modelo` (até 50 caracteres) e `repositorio` (até 550 caracteres) no corpo JSON. O repositório pode ser um identificador aceito pelo `SentenceTransformer` ou um caminho local acessível pelo processo da API. O modelo é carregado sob demanda e mantido em cache no processo.
+O endpoint de geração exige uma chave de aplicação (`X-API-Key`). Envie `texto` (de 1 a 8192 caracteres), `modelo_id` (até 50 caracteres) e `repositorio` (até 550 caracteres) no corpo JSON. O repositório pode ser um identificador aceito pelo `SentenceTransformer` ou um caminho local acessível pelo processo da API. O modelo é carregado sob demanda e mantido em cache no processo.
 
 Exemplo de geração:
 
@@ -316,12 +316,12 @@ curl -X POST http\://127.0.0.1:8000/v1/embeddings/gerar \\
   -H "Content-Type: application/json" \\
   -d '{
     "texto": "Texto para transformar em representação vetorial.",
-    "id_modelo": "meu-modelo",
+    "modelo_id": "meu-modelo",
     "repositorio": "sentence-transformers/all-MiniLM-L6-v2"
   }'
 ```
 
-A resposta contém `vetor` (uma lista de números), `id_modelo` e `repositorio`. O tamanho do vetor depende do modelo utilizado; use um modelo com dimensão compatível com a coleção onde pretende armazená-lo.
+A resposta contém `vetor` (uma lista de números), `modelo_id` e `repositorio`. O tamanho do vetor depende do modelo utilizado; use um modelo com dimensão compatível com a coleção onde pretende armazená-lo.
 
 Exemplo de inserção de um vetor:
 

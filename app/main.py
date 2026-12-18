@@ -3,8 +3,9 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.exc import (
     SQLAlchemyError,
@@ -67,6 +68,20 @@ async def tratar_indisponibilidade_banco(
 app.add_exception_handler(OperationalError, tratar_indisponibilidade_banco)
 app.add_exception_handler(SQLAlchemyTimeoutError, tratar_indisponibilidade_banco)
 app.add_exception_handler(BancoIndisponivelError, tratar_indisponibilidade_banco)
+
+CAMINHO_GUIA = (
+    Path(__file__).resolve().parent
+    / "templates"
+    / "guia_integracao.html"
+)
+
+@app.get("/", include_in_schema=False)
+async def pagina_inicial():
+    """Retorna o guia de integração na página inicial."""
+    return FileResponse(
+        CAMINHO_GUIA,
+        media_type="text/html",
+    )
 
 
 @app.get("/status")
